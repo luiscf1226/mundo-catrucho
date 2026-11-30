@@ -69,6 +69,13 @@ const typing = (e: Event) => {
   return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
 };
 
+/** Alterna primera y tercera persona (tecla V, botón del HUD, rueda del mouse). */
+export function cambiarCamara(camara?: 'primera' | 'tercera') {
+  const g = useGame.getState();
+  g.setSettings({ camara: camara ?? (g.profile.settings.camara === 'tercera' ? 'primera' : 'tercera') });
+  if (useGame.getState().profile.settings.camara === 'tercera') player.camDist = Math.max(player.camDist, 5);
+}
+
 let bound = false;
 /** Se llama una vez al arrancar. `canvas` recibe el arrastre de cámara y el clic de acción. */
 export function bindInput() {
@@ -110,6 +117,7 @@ export function bindInput() {
     else if (k === 'm') g.togglePanel('mapa');
     else if (k === 'b') g.togglePanel('emotes');
     else if (k === 'p') g.togglePanel('pausa');
+    else if (k === 'v') cambiarCamara();
   });
   addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
@@ -282,7 +290,17 @@ export function bindPointer(el: HTMLElement) {
     input.px = ((e.clientX - r.left) / r.width) * 2 - 1;
     input.py = -(((e.clientY - r.top) / r.height) * 2 - 1);
   };
+  const locked = () => document.pointerLockElement === el;
   const down = (e: PointerEvent) => {
+    // primera persona con mouse: el clic captura el puntero y el mouse mira sin arrastrar (Esc lo suelta)
+    if (player.primera && e.pointerType === 'mouse' && !locked()) {
+      try {
+        const r = el.requestPointerLock() as unknown as Promise<void> | undefined;
+        r?.catch?.(() => {});
+      } catch {
+        /* sin permiso (navegador sin ventana) */
+      }
+    }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     // cada dedo queda capturado para que su pointerup llegue aquí aunque se suelte fuera
     try {
@@ -301,6 +319,12 @@ export function bindPointer(el: HTMLElement) {
     ndc(e);
   };
   const move = (e: PointerEvent) => {
+    if (locked()) {
+      input.lookX += e.movementX;
+      input.lookY += e.movementY;
+      input.px = input.py = 0;
+      return;
+    }
     ndc(e);
     if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size >= 2) {

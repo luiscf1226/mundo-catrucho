@@ -159,6 +159,17 @@ export const usePad = () =>
     },
     () => input.pad,
   );
+/** true mientras la cámara va en los ojos del muñeco (primera persona). */
+export const usePrimera = () =>
+  useSyncExternalStore(
+    (cb) => {
+      player.primeraSubs.add(cb);
+      return () => {
+        player.primeraSubs.delete(cb);
+      };
+    },
+    () => player.primera,
+  );
 /** true en la vista desde arriba del mapa gigante. */
 export const useOverview = () =>
   useSyncExternalStore(

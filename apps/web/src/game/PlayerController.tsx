@@ -1,11 +1,13 @@
-// Controlador en tercera persona: lee la entrada, mueve el cuerpo con la física, anima el avatar y lleva la cámara.
-// También maneja vehículos (mototaxi, bus) y las cámaras fijas que piden algunos minijuegos.
+// Controlador del jugador: lee la entrada, mueve el cuerpo con la física, anima el avatar y lleva la cámara.
+// Al caminar por el mapa y los departamentos la cámara va en los ojos (primera persona, con mouse capturado, balanceo
+// al caminar, golpe al caer y campo de visión más abierto al correr); V, la rueda o el botón del HUD la pasan detrás
+// del muñeco. También maneja vehículos (mototaxi, bus) y las cámaras fijas que piden algunos minijuegos.
 
 import { useFrame, useThree } from '@react-three/fiber';
 import { useRef, useState } from 'react';
 import * as THREE from 'three';
 import { audio } from '../core/audio';
-import { input } from '../core/input';
+import { cambiarCamara, input } from '../core/input';
 import { nearest } from '../core/interact';
 import { net } from '../core/net';
 import { phys, stepBody } from '../core/phys';
@@ -18,6 +20,17 @@ import { useReacciones } from './reacciones';
 const tmp = new THREE.Vector3(),
   look = new THREE.Vector3();
 const MAX_DIST = 16;
+/** primera persona: altura de los ojos sobre los pies, cuánto van adelante del centro del cuerpo y campo de visión */
+const EYE = 1.62,
+  EYE_FWD = 0.12,
+  FOV_FP = 74,
+  FOV_FP_RUN = 82;
+/** capa en la que va el muñeco propio en primera persona: no la dibuja la cámara pero sí la sombra del sol */
+const CAPA_SOLO_SOMBRA = 1;
+const capaDe = (g: THREE.Object3D, capa: number) =>
+  g.traverse((o) => {
+    o.layers.set(capa);
+  });
 /** Vista desde arriba del mapa gigante: centro del mapa e inclinación (casi cenital, para que los rótulos se lean). */
 const OVERVIEW = { x: -6, z: 20, pitch: 1.18, w: 350, d: 268 };
 /** Distancia de cámara para que quepa todo el mapa (y cuál eje del mapa va a lo ancho de la pantalla). */
@@ -60,6 +73,17 @@ export function PlayerController() {
     wasGround: true,
     libre: true,
     camPos: new THREE.Vector3(0, 6, 10),
+    /** primera persona: 0..1 de la transición, alejar con la rueda, balanceo, golpe al caer, inclinación lateral */
+    fpT: 0,
+    fpOut: 0,
+    fpIn: 0,
+    bobPh: 0,
+    bobAmp: 0,
+    airT: 0,
+    dip: 0,
+    roll: 0,
+    capa: 0,
+    capaN: 0,
   });
   useReacciones();
   const [vehicleKind, setVehicleKind] = useState('');
@@ -77,7 +101,34 @@ export function PlayerController() {
     const gs = useGame.getState(),
       canOverview = gs.scene.kind === 'lobby' && !gs.mg && !player.fixedCam;
     if (player.overview && !canOverview) player.setOverview(false);
-    if (!player.fixedCam) {
+    const fpScene = (gs.scene.kind === 'lobby' || gs.scene.kind === 'dept') && !gs.mg,
+      fp =
+        fpScene &&
+        sens.camara !== 'tercera' &&
+        !player.fixedCam &&
+        !player.overview &&
+        !player.vehicle &&
+        player.visible;
+    if (fp && !player.primera) player.lookPitch = Math.max(-0.4, Math.min(0.4, player.camPitch - 0.3));
+    player.setPrimera(fp);
+    if ((!fp || paused) && document.pointerLockElement) document.exitPointerLock();
+    if (fp) {
+      // con el mouse capturado llegan píxeles crudos: más fino que el arrastre
+      const k = (document.pointerLockElement ? 0.0026 : 0.005) * sens.sens;
+      player.camYaw -= input.lookX * k;
+      player.lookPitch = Math.max(
+        -1.45,
+        Math.min(1.45, player.lookPitch + input.lookY * k * 0.9 * (sens.invertY ? -1 : 1)),
+      );
+      // alejar con la rueda (un paso) sale de los ojos y queda detrás del muñeco
+      s.fpOut = input.zoom > 0 ? s.fpOut + input.zoom : 0;
+      if (s.fpOut >= 0.9) {
+        s.fpOut = 0;
+        player.camDist = 4.5;
+        player.camPitch = Math.max(0.1, player.lookPitch + 0.3);
+        cambiarCamara('tercera');
+      }
+    } else if (!player.fixedCam) {
       if (player.overview) {
         if (input.zoom < 0) player.setOverview(false);
       } else {
@@ -87,7 +138,8 @@ export function PlayerController() {
           Math.min(1.25, player.camPitch + input.lookY * 0.004 * sens.sens * (sens.invertY ? -1 : 1)),
         );
         // seguir alejando ya en el tope (un paso de rueda o un ratito de RB) pasa a la vista desde arriba
-        const want = player.camDist + input.zoom * 0.8;
+        const want = player.camDist + input.zoom * 0.8,
+          enTope = player.camDist <= 3.51;
         if (input.zoom < 0 || !canOverview) s.over = 0;
         else if (want > MAX_DIST) s.over += (want - MAX_DIST) / 0.8;
         if (canOverview && s.over >= 0.9) {
@@ -95,6 +147,12 @@ export function PlayerController() {
           player.setOverview(true);
         }
         player.camDist = Math.max(3.5, Math.min(MAX_DIST, want));
+        // acercar del todo (un paso más en el tope) entra a los ojos
+        s.fpIn = fpScene && input.zoom < 0 && enTope ? s.fpIn - input.zoom : 0;
+        if (s.fpIn >= 0.9 && !player.vehicle) {
+          s.fpIn = 0;
+          cambiarCamara('primera');
+        }
       }
     }
     input.lookX = input.lookY = input.zoom = 0;
@@ -151,7 +209,8 @@ export function PlayerController() {
         const k = Math.min(1, dt * (b.grounded ? 14 : 5));
         b.vel[0] += (wx * speed - b.vel[0]) * k;
         b.vel[2] += (wz * speed - b.vel[2]) * k;
-        if (len > 0.05) {
+        if (fp) player.yaw = player.camYaw;
+        else if (len > 0.05) {
           const target = Math.atan2(-wx, -wz);
           let d = target - player.yaw;
           d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -181,7 +240,11 @@ export function PlayerController() {
             s.libre = false;
           } else if (avanzo > quiere * 0.6) s.libre = true;
         }
-        if (b.grounded && !s.wasGround) audio.sfx('land');
+        if (b.grounded && !s.wasGround) {
+          audio.sfx('land');
+          s.dip = -Math.min(0.28, 0.04 + s.airT * 0.32);
+        }
+        s.airT = b.grounded ? 0 : s.airT + dt;
         s.wasGround = b.grounded;
         if (b.pos[1] < phys.killY) player.respawn();
         // --- animación
@@ -254,18 +317,57 @@ export function PlayerController() {
       );
       if (e > 0) s.camPos.copy(tmp);
       else s.camPos.lerp(tmp, Math.min(1, dt * 12));
-      camera.position.copy(s.camPos);
       look.set(tx, ty, tz);
-      camera.lookAt(look);
-      if (Math.abs(camera.fov - 60) > 0.1) {
-        camera.fov += (60 - camera.fov) * Math.min(1, dt * 5);
+      // --- primera persona: ojos con balanceo de pasos, golpe al caer e inclinación al ir de lado; se mezcla con la
+      // cámara de atrás durante la transición (fpT)
+      s.fpT = fp ? Math.min(1, s.fpT + camDt * 5) : Math.max(0, s.fpT - camDt * 5);
+      let fov = 60;
+      if (s.fpT > 0) {
+        const f = s.fpT * s.fpT * (3 - 2 * s.fpT),
+          hs = Math.hypot(b.vel[0], b.vel[2]),
+          moving = b.grounded && hs > 0.5 && !paused;
+        s.bobAmp += ((moving ? Math.min(1, hs / player.sprint) : 0) - s.bobAmp) * Math.min(1, camDt * 8);
+        if (moving) s.bobPh += camDt * hs * (Math.PI / 0.95);
+        s.dip *= 1 - Math.min(1, camDt * 7);
+        const yw = player.camYaw,
+          rx = Math.cos(yw),
+          rz = -Math.sin(yw),
+          fx = -Math.sin(yw),
+          fz = -Math.cos(yw);
+        const side = b.vel[0] * rx + b.vel[2] * rz;
+        s.roll += (-side * 0.0045 + Math.sin(s.bobPh) * 0.006 * s.bobAmp - s.roll) * Math.min(1, camDt * 8);
+        const lat = Math.sin(s.bobPh) * 0.035 * s.bobAmp,
+          up = (Math.cos(2 * s.bobPh) - 1) * 0.03 * s.bobAmp + s.dip;
+        const ex = b.pos[0] + fx * EYE_FWD + rx * lat,
+          ey = b.pos[1] + EYE + up,
+          ez = b.pos[2] + fz * EYE_FWD + rz * lat;
+        const cp = Math.cos(player.lookPitch),
+          sp = Math.sin(player.lookPitch);
+        tmp.set(ex, ey, ez);
+        camera.position.lerpVectors(s.camPos, tmp, f);
+        look.lerp(tmp.set(ex + fx * cp * 8, ey - sp * 8, ez + fz * cp * 8), f);
+        camera.lookAt(look);
+        camera.rotateZ(s.roll * f);
+        fov = THREE.MathUtils.lerp(60, hs > 6.4 && b.grounded ? FOV_FP_RUN : FOV_FP, f);
+      } else {
+        camera.position.copy(s.camPos);
+        camera.lookAt(look);
+      }
+      if (Math.abs(camera.fov - fov) > 0.1) {
+        camera.fov += (fov - camera.fov) * Math.min(1, camDt * 6);
         camera.updateProjectionMatrix();
       }
+    }
+    // el muñeco propio no se ve desde los ojos, pero su sombra sí (la luz del sol también dibuja la capa 1)
+    const capa = s.fpT > 0.6 ? CAPA_SOLO_SOMBRA : 0;
+    if (g && (capa !== s.capa || (capa && ++s.capaN % 30 === 0))) {
+      s.capa = capa;
+      capaDe(g, capa);
     }
   }, -10);
 
   return (
-    <group ref={group}>
+    <group ref={group} name="jugador">
       <group ref={veh} rotation-y={Math.PI}>
         {Vehicle && <Vehicle pos={[0, 0, 0]} solid={false} />}
       </group>

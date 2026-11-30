@@ -1801,6 +1801,34 @@ button.mc-hud:active {
     font-size: 1.4rem;
   }
 }
+/* mira de primera persona: un punto con anillo fino; con algo para usar se abre y se pone dorada */
+.mc-mira {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+}
+.mc-mira i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 0 0 1.5px rgba(0, 0, 0, 0.35),
+    0 0 0 9px rgba(255, 255, 255, 0),
+    0 0 0 10.5px rgba(255, 255, 255, 0);
+  transition:
+    box-shadow 0.18s ease,
+    background 0.18s ease;
+}
+.mc-mira[data-activa] i {
+  background: #f4c95d;
+  box-shadow:
+    0 0 0 1.5px rgba(0, 0, 0, 0.35),
+    0 0 0 9px rgba(244, 201, 93, 0),
+    0 0 0 10.5px rgba(244, 201, 93, 0.9);
+}
 .mc-prompt {
   position: absolute;
   left: 50%;

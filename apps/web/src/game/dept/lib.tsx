@@ -205,11 +205,13 @@ function plantilla(k: string, hacer: () => THREE.BufferGeometry) {
   }
   return g.clone();
 }
-function geoOf(q: Pc): THREE.BufferGeometry {
+/** Geometría de una pieza ya colocada. `bajo`: versión barata (caja lisa, la mitad de lados) para la sombra del sol
+ *  y lo que se ve de lejos. */
+function geoOf(q: Pc, bajo = false): THREE.BufferGeometry {
   let g: THREE.BufferGeometry;
   S.set(1, 1, 1);
   if (q.g === 'box') {
-    const tiny = q.liso || Math.max(q.s[0], q.s[1], q.s[2]) < 0.7 || Math.min(q.s[0], q.s[1], q.s[2]) < 0.13;
+    const tiny = bajo || q.liso || Math.max(q.s[0], q.s[1], q.s[2]) < 0.7 || Math.min(q.s[0], q.s[1], q.s[2]) < 0.13;
     const r = !tiny && art.boxGeometry?.(q.s[0], q.s[1], q.s[2]);
     if (r) g = r.clone();
     // con una medida en cero la escala no se puede invertir (normales en cero): esa caja se hace a su medida
@@ -220,7 +222,7 @@ function geoOf(q: Pc): THREE.BufferGeometry {
     }
   } else if (q.g === 'cyl') {
     const rt = q.rt ?? 1,
-      n = q.n ?? 10;
+      n = bajo ? Math.max(5, Math.ceil((q.n ?? 10) / 2)) : (q.n ?? 10);
     if (!q.s[0] || !q.s[1]) g = new THREE.CylinderGeometry(q.s[0] * rt, q.s[0], q.s[1], n);
     else {
       S.set(q.s[0], q.s[1], q.s[0]);
@@ -232,7 +234,7 @@ function geoOf(q: Pc): THREE.BufferGeometry {
     S.set(q.s[0], q.s[1], q.s[2]);
     g = rg ? rg.clone() : plantilla('ico', () => new THREE.IcosahedronGeometry(1, 1));
   } else if (q.g === 'ball') {
-    const n = q.n ?? 10;
+    const n = bajo ? Math.max(6, Math.ceil((q.n ?? 10) / 2)) : (q.n ?? 10);
     S.set(q.s[0], q.s[1], q.s[2]);
     g = plantilla(`ball|${n}`, () => new THREE.SphereGeometry(1, n, Math.max(5, Math.round(n * 0.7))));
   } else {
@@ -255,6 +257,8 @@ export interface Merged {
   m: MatKind;
   c: string;
   geo: THREE.BufferGeometry;
+  /** versión barata de `geo` (solo con `celda`): la dibuja la sombra del sol siempre y la cámara de lejos */
+  bajo?: THREE.BufferGeometry;
   /** material propio (la malla fusionada con color y material por vértice) */
   mat?: THREE.Material;
 }
@@ -262,64 +266,84 @@ export interface Merged {
 const APARTE = new Set<MatKind>(['glass', 'water', 'neon']);
 const _col = new THREE.Color();
 /** Fusiona las piezas en una geometría por (material, color). Con `fuse` (y un arte que lo permita) todo lo opaco
- *  va en una sola malla con color, capa, rugosidad, metal y emisión por vértice: una llamada de dibujo. */
-export function mergePieces(pieces: Pc[], fuse = false): Merged[] {
+ *  va en una sola malla con color, capa, rugosidad, metal y emisión por vértice: una llamada de dibujo.
+ *  Con `celda` (metros) lo fusionado se parte además en cuadros del piso: cada cuadro tiene su esfera y la cámara y
+ *  la sombra del sol se saltan los que no ven. Una sola malla de media ciudad se dibujaba entera dos veces por cuadro
+ *  aunque se viera una calle. */
+export function mergePieces(pieces: Pc[], fuse = false, celda = 0): Merged[] {
   const F = fuse ? art.fused : undefined;
   const groups = new Map<string, Pc[]>();
   for (const q of pieces) {
     if (q.hide) continue;
-    const k = F && !APARTE.has(q.m) ? '~fused' : `${q.m}|${q.c}`;
+    const k =
+      F && !APARTE.has(q.m)
+        ? celda > 0
+          ? `~fused@${Math.floor(q.p[0] / celda)},${Math.floor(q.p[2] / celda)}`
+          : '~fused'
+        : `${q.m}|${q.c}`;
     let l = groups.get(k);
     if (!l) groups.set(k, (l = []));
     l.push(q);
   }
   const out: Merged[] = [];
   for (const [key, list] of groups) {
-    const geos = list.map(geoOf),
-      attr = key === '~fused' && F;
-    let n = 0;
-    for (const g of geos) n += g.attributes.position.count;
-    const pos = new Float32Array(n * 3),
-      nor = new Float32Array(n * 3),
-      uv = new Float32Array(n * 2),
-      col = attr ? new Float32Array(n * 3) : null,
-      mat = attr ? new Float32Array(n * 4) : null;
-    let o = 0;
-    geos.forEach((g, gi) => {
-      const c = g.attributes.position.count;
-      pos.set(g.attributes.position.array as Float32Array, o * 3);
-      nor.set(g.attributes.normal.array as Float32Array, o * 3);
-      if (g.attributes.uv) uv.set(g.attributes.uv.array as Float32Array, o * 2);
-      if (attr && col && mat) {
-        const q = list[gi],
-          [l, r, m] = attr.info(q.m),
-          e = q.em ?? 0;
-        _col.set(q.c);
-        for (let i = o; i < o + c; i++) {
-          col[i * 3] = _col.r;
-          col[i * 3 + 1] = _col.g;
-          col[i * 3 + 2] = _col.b;
-          mat[i * 4] = l;
-          mat[i * 4 + 1] = r;
-          mat[i * 4 + 2] = m;
-          mat[i * 4 + 3] = e;
-        }
-      }
-      o += c;
-      g.dispose();
+    const attr = key.startsWith('~fused') && F ? F : undefined;
+    const geo = fundir(list, attr, false);
+    out.push({
+      key,
+      m: list[0].m,
+      c: list[0].c,
+      geo,
+      bajo: celda > 0 && attr ? fundir(list, attr, true) : undefined,
+      mat: attr ? attr.material() : undefined,
     });
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    if (col && mat) {
-      geo.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
-      geo.setAttribute('aMat', new THREE.BufferAttribute(mat, 4));
-    }
-    geo.computeBoundingSphere();
-    out.push({ key, m: list[0].m, c: list[0].c, geo, mat: attr ? attr.material() : undefined });
   }
   return out;
+}
+/** Junta las piezas de un grupo en una geometría (con color y material por vértice si va fusionada). */
+function fundir(list: Pc[], attr: NonNullable<typeof art.fused> | undefined, bajo: boolean) {
+  const geos = list.map((q) => geoOf(q, bajo));
+  let n = 0;
+  for (const g of geos) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3),
+    nor = new Float32Array(n * 3),
+    uv = new Float32Array(n * 2),
+    col = attr ? new Float32Array(n * 3) : null,
+    mat = attr ? new Float32Array(n * 4) : null;
+  let o = 0;
+  geos.forEach((g, gi) => {
+    const c = g.attributes.position.count;
+    pos.set(g.attributes.position.array as Float32Array, o * 3);
+    nor.set(g.attributes.normal.array as Float32Array, o * 3);
+    if (g.attributes.uv) uv.set(g.attributes.uv.array as Float32Array, o * 2);
+    if (attr && col && mat) {
+      const q = list[gi],
+        [l, r, m] = attr.info(q.m),
+        e = q.em ?? 0;
+      _col.set(q.c);
+      for (let i = o; i < o + c; i++) {
+        col[i * 3] = _col.r;
+        col[i * 3 + 1] = _col.g;
+        col[i * 3 + 2] = _col.b;
+        mat[i * 4] = l;
+        mat[i * 4 + 1] = r;
+        mat[i * 4 + 2] = m;
+        mat[i * 4 + 3] = e;
+      }
+    }
+    o += c;
+    g.dispose();
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (col && mat) {
+    geo.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('aMat', new THREE.BufferAttribute(mat, 4));
+  }
+  geo.computeBoundingSphere();
+  return geo;
 }
 /** Charcos de luz bajo las lámparas (piezas con em ≥ 2): un quad horizontal por lámpara, todos en una malla. */
 export function poolGeometry(pieces: Pc[]): THREE.BufferGeometry | null {
@@ -360,9 +384,43 @@ function Pools({ pieces }: { pieces: Pc[] }) {
   if (!geo || !mat) return null;
   return <mesh ref={ref} geometry={geo} material={mat} renderOrder={2} visible={false} />;
 }
+/** Lado de los cuadros en que se parte el escenario fusionado de <Build> (ver mergePieces). */
+const CELDA_BUILD = 36;
+/** Desde qué distancia (m, al borde del cuadro) la cámara ve la versión barata de un cuadro. */
+const LEJOS = 45;
+/** Capa que dibuja solo la sombra del sol (SkyRig) y no la cámara: la caja lisa da la misma sombra que la redondeada. */
+const CAPA_SOMBRA = 1;
+/** Un cuadro del escenario: de cerca con bordes redondeados, de lejos liso, y la sombra siempre con la versión lisa. */
+function Cuadro({ g, bajo }: { g: Merged; bajo: THREE.BufferGeometry }) {
+  const mat = g.mat ?? art.material(g.m, g.c);
+  const lod = useMemo(() => {
+    const l = new THREE.LOD(),
+      r = g.geo.boundingSphere?.radius ?? 0;
+    const cerca = new THREE.Mesh(g.geo, mat),
+      lejos = new THREE.Mesh(bajo, mat);
+    cerca.receiveShadow = lejos.receiveShadow = true;
+    l.addLevel(cerca, 0);
+    l.addLevel(lejos, LEJOS + r);
+    // el LOD mide desde su origen: se pone en el centro de la esfera y las mallas se corren al revés
+    const c = g.geo.boundingSphere?.center ?? new THREE.Vector3();
+    l.position.copy(c);
+    cerca.position.copy(c).negate();
+    lejos.position.copy(c).negate();
+    const sombra = new THREE.Mesh(bajo, mat);
+    sombra.castShadow = true;
+    sombra.layers.set(CAPA_SOMBRA);
+    return { l, sombra };
+  }, [g, bajo, mat]);
+  return (
+    <>
+      <primitive object={lod.l} />
+      <primitive object={lod.sombra} />
+    </>
+  );
+}
 /** Dibuja muchas piezas estáticas con una malla por (material, color) y registra sus colisiones. */
 export function Build({ pieces }: { pieces: Pc[] }) {
-  const groups = useMemo(() => mergePieces(pieces, true), [pieces]),
+  const groups = useMemo(() => mergePieces(pieces, true, CELDA_BUILD), [pieces]),
     flora = useMemo(() => pieces.flatMap((q): FloraItem[] => (q.flora ? [q.flora] : [])), [pieces]);
   useLayoutEffect(() => {
     const cs = pieces.filter(isSolid).map((q) => phys.add(colliderOf(q)));
@@ -372,21 +430,28 @@ export function Build({ pieces }: { pieces: Pc[] }) {
   }, [pieces]);
   useEffect(
     () => () => {
-      for (const g of groups) g.geo.dispose();
+      for (const g of groups) {
+        g.geo.dispose();
+        g.bajo?.dispose();
+      }
     },
     [groups],
   );
   return (
     <>
-      {groups.map((g) => (
-        <mesh
-          key={g.key}
-          geometry={g.geo}
-          material={g.mat ?? art.material(g.m, g.c)}
-          castShadow={g.m !== 'neon' && g.m !== 'water' && g.m !== 'glass'}
-          receiveShadow
-        />
-      ))}
+      {groups.map((g) =>
+        g.bajo ? (
+          <Cuadro key={g.key} g={g} bajo={g.bajo} />
+        ) : (
+          <mesh
+            key={g.key}
+            geometry={g.geo}
+            material={g.mat ?? art.material(g.m, g.c)}
+            castShadow={g.m !== 'neon' && g.m !== 'water' && g.m !== 'glass'}
+            receiveShadow
+          />
+        ),
+      )}
       <Pools pieces={pieces} />
       {art.Flora && flora.length > 0 && <art.Flora items={flora} />}
     </>

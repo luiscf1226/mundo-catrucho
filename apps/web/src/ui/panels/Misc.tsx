@@ -725,6 +725,24 @@ export function SettingsPanel() {
           </div>
         </div>
         <label className="mc-card flex cursor-pointer items-center gap-3 px-3 py-1.5">
+          <Icon name="eye" size={22} cls="text-accent" />
+          <span className="flex-1 text-sm font-extrabold leading-tight">
+            Primera persona
+            <span className="block text-xs font-bold text-muted">Caminá viendo con los ojos de tu muñeco.</span>
+          </span>
+          <input
+            data-testid="set-primera"
+            type="checkbox"
+            role="switch"
+            className="mc-toggle"
+            checked={s.camara !== 'tercera'}
+            onChange={(e) => {
+              audio.sfx('click');
+              set({ camara: e.target.checked ? 'primera' : 'tercera' });
+            }}
+          />
+        </label>
+        <label className="mc-card flex cursor-pointer items-center gap-3 px-3 py-1.5">
           <Icon name="refresh" size={22} cls="text-accent" />
           <span className="flex-1 text-sm font-extrabold">Invertir cámara vertical</span>
           <input
@@ -900,6 +918,8 @@ export function ControlsPanel() {
             </Line>
             <Line keys={<K wide>Shift</K>}>Correr</Line>
             <Line keys={<K wide>Espacio</K>}>Saltar</Line>
+            <Line keys={<K>V</K>}>Ver con sus ojos o ver al muñeco (también la rueda)</Line>
+            <Line keys={<K wide>Esc</K>}>Soltar el mouse (en primera persona el clic lo agarra)</Line>
             <Line keys={<K>E</K>}>Hablar, usar, subirte a un vehículo</Line>
             <Line
               keys={

@@ -286,6 +286,20 @@ const PATHS = {
       <path d="M8.500 7l1.500-2.500h4L15.500 7" />
     </>
   ),
+  /** visor: primera persona */
+  visor: (
+    <>
+      <path d="M3.500 8.500v-3h3M17.500 5.500h3v3M20.500 15.500v3h-3M6.500 18.500h-3v-3" />
+      <circle cx="12" cy="12" r="2.200" />
+    </>
+  ),
+  /** muñeco visto desde atrás: tercera persona */
+  tercera: (
+    <>
+      <circle cx="12" cy="7.500" r="3" />
+      <path d="M6.500 20.500c0-4 2.500-6.500 5.500-6.500s5.500 2.500 5.500 6.500M3.500 16.500 2 18M20.500 16.500 22 18" />
+    </>
+  ),
   trash: <path d="M4.500 6.500h15M9.500 6.500V4h5v2.500M6.500 6.500l1 14h9l1-14M10 10.500v6M14 10.500v6" />,
   down: <path d="M5 9.500l7 7 7-7" />,
 } satisfies Record<string, ReactNode>;

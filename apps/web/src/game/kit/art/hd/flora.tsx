@@ -1634,25 +1634,46 @@ export function floraMatrix(it: FloraItem) {
   return new THREE.Matrix4().compose(_p, _q, _s);
 }
 
-/** Muchas plantas fusionadas en una malla (una llamada de dibujo). Las coordenadas son del mundo. */
+/** Lado (m) de los cuadros en que se parten las plantas: cada cuadro es una malla con su esfera, así la cámara y la
+ *  sombra del sol se saltan las que no ven (todo el bosque del mapa en una malla se dibujaba entero dos veces). */
+const CELDA_FLORA = 40;
+/** Muchas plantas fusionadas en pocas mallas (una por cuadro del piso). Las coordenadas son del mundo. */
 export function Flora({ items }: { items: FloraItem[] }) {
-  const geo = useMemo(
-    () =>
-      items.length
-        ? mergeFlora(items.map((it) => ({ t: template(it.k, it.seed), m: floraMatrix(it), tint: leafTint(it.c) })))
-        : null,
-    [items],
+  const geos = useMemo(() => {
+    const cuadros = new Map<string, FloraItem[]>();
+    for (const it of items) {
+      const k = `${Math.floor(it.p[0] / CELDA_FLORA)},${Math.floor(it.p[2] / CELDA_FLORA)}`;
+      let l = cuadros.get(k);
+      if (!l) cuadros.set(k, (l = []));
+      l.push(it);
+    }
+    return [...cuadros].map(
+      ([k, l]) =>
+        [
+          k,
+          mergeFlora(l.map((it) => ({ t: template(it.k, it.seed), m: floraMatrix(it), tint: leafTint(it.c) }))),
+        ] as const,
+    );
+  }, [items]);
+  useEffect(
+    () => () => {
+      for (const [, g] of geos) g.dispose();
+    },
+    [geos],
   );
-  useEffect(() => () => geo?.dispose(), [geo]);
-  if (!geo) return null;
   return (
-    <mesh
-      geometry={geo}
-      material={floraMaterial()}
-      customDepthMaterial={floraDepthMaterial()}
-      castShadow
-      receiveShadow
-    />
+    <>
+      {geos.map(([k, geo]) => (
+        <mesh
+          key={k}
+          geometry={geo}
+          material={floraMaterial()}
+          customDepthMaterial={floraDepthMaterial()}
+          castShadow
+          receiveShadow
+        />
+      ))}
+    </>
   );
 }
 
