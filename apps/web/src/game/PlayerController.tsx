@@ -101,17 +101,10 @@ export function PlayerController() {
     const gs = useGame.getState(),
       canOverview = gs.scene.kind === 'lobby' && !gs.mg && !player.fixedCam;
     if (player.overview && !canOverview) player.setOverview(false);
-    const fpScene = (gs.scene.kind === 'lobby' || gs.scene.kind === 'dept') && !gs.mg,
-      fp =
-        fpScene &&
-        sens.camara !== 'tercera' &&
-        !player.fixedCam &&
-        !player.overview &&
-        !player.vehicle &&
-        player.visible;
+    const fpScene = (gs.scene.kind === 'lobby' || gs.scene.kind === 'dept') && !gs.mg;
+    let fp =
+      fpScene && sens.camara !== 'tercera' && !player.fixedCam && !player.overview && !player.vehicle && player.visible;
     if (fp && !player.primera) player.lookPitch = Math.max(-0.4, Math.min(0.4, player.camPitch - 0.3));
-    player.setPrimera(fp);
-    if ((!fp || paused) && document.pointerLockElement) document.exitPointerLock();
     if (fp) {
       // con el mouse capturado llegan píxeles crudos: más fino que el arrastre
       const k = (document.pointerLockElement ? 0.0026 : 0.005) * sens.sens;
@@ -120,15 +113,21 @@ export function PlayerController() {
         -1.45,
         Math.min(1.45, player.lookPitch + input.lookY * k * 0.9 * (sens.invertY ? -1 : 1)),
       );
-      // alejar con la rueda (un paso) sale de los ojos y queda detrás del muñeco
+      input.lookX = input.lookY = 0;
+      // alejar con la rueda (un paso) sale de los ojos y queda detrás del muñeco, a la distancia de antes; lo que
+      // sobra del giro de rueda (o del pellizco) sigue alejando en el mismo cuadro, hasta la vista desde arriba
       s.fpOut = input.zoom > 0 ? s.fpOut + input.zoom : 0;
       if (s.fpOut >= 0.9) {
+        input.zoom = Math.max(0, s.fpOut - 1);
         s.fpOut = 0;
-        player.camDist = 4.5;
         player.camPitch = Math.max(0.1, player.lookPitch + 0.3);
         cambiarCamara('tercera');
-      }
-    } else if (!player.fixedCam) {
+        fp = false;
+      } else input.zoom = 0;
+    }
+    player.setPrimera(fp);
+    if ((!fp || paused) && document.pointerLockElement) document.exitPointerLock();
+    if (!fp && !player.fixedCam) {
       if (player.overview) {
         if (input.zoom < 0) player.setOverview(false);
       } else {
@@ -260,7 +259,8 @@ export function PlayerController() {
         }
         player.state.anim = anim;
         player.state.speed = hs;
-        if (b.grounded && hs > 1) {
+        // en primera persona los pasos suenan con el balanceo de la cámara (abajo), uno por pisada
+        if (b.grounded && hs > 1 && !fp) {
           s.stepT -= dt * hs;
           if (s.stepT <= 0) {
             s.stepT = 2.4;
@@ -268,7 +268,9 @@ export function PlayerController() {
           }
         }
         // --- interacción cercana
-        const near = ctl ? nearest(b.pos[0], b.pos[1], b.pos[2]) : null;
+        const near = ctl
+          ? nearest(b.pos[0], b.pos[1], b.pos[2], fp ? [-Math.sin(player.camYaw), -Math.cos(player.camYaw)] : undefined)
+          : null;
         useGame.getState().setPrompt(near ? { label: near.label, icon: near.icon } : null);
         if (near && input.take('use')) {
           audio.sfx('click');
@@ -327,7 +329,12 @@ export function PlayerController() {
           hs = Math.hypot(b.vel[0], b.vel[2]),
           moving = b.grounded && hs > 0.5 && !paused;
         s.bobAmp += ((moving ? Math.min(1, hs / player.sprint) : 0) - s.bobAmp) * Math.min(1, camDt * 8);
-        if (moving) s.bobPh += camDt * hs * (Math.PI / 0.95);
+        if (moving) {
+          const antes = Math.floor(s.bobPh / Math.PI + 0.5);
+          s.bobPh += camDt * hs * (Math.PI / 0.95);
+          // cada medio ciclo del balanceo es una pisada: suena justo cuando la cámara toca abajo
+          if (Math.floor(s.bobPh / Math.PI + 0.5) !== antes && s.fpT > 0.5) audio.sfx('step');
+        }
         s.dip *= 1 - Math.min(1, camDt * 7);
         const yw = player.camYaw,
           rx = Math.cos(yw),
@@ -336,8 +343,10 @@ export function PlayerController() {
           fz = -Math.cos(yw);
         const side = b.vel[0] * rx + b.vel[2] * rz;
         s.roll += (-side * 0.0045 + Math.sin(s.bobPh) * 0.006 * s.bobAmp - s.roll) * Math.min(1, camDt * 8);
+        // quieto, la respiración mueve apenas la cabeza (unos milímetros, un ciclo cada ~4 s)
+        const resp = Math.sin(now * 0.0016) * 0.007 * (1 - s.bobAmp);
         const lat = Math.sin(s.bobPh) * 0.035 * s.bobAmp,
-          up = (Math.cos(2 * s.bobPh) - 1) * 0.03 * s.bobAmp + s.dip;
+          up = (Math.cos(2 * s.bobPh) - 1) * 0.03 * s.bobAmp + s.dip + resp;
         const ex = b.pos[0] + fx * EYE_FWD + rx * lat,
           ey = b.pos[1] + EYE + up,
           ez = b.pos[2] + fz * EYE_FWD + rz * lat;

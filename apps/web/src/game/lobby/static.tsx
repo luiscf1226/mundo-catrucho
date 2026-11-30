@@ -143,7 +143,10 @@ export class Kit {
 function geoOf(p: Piece): THREE.BufferGeometry {
   let g: THREE.BufferGeometry;
   if (p.g === 'box') {
-    const b = art.boxGeometry?.(p.dims[0], p.dims[1], p.dims[2]);
+    // bordes redondeados (~300 triángulos) solo donde se notan: en láminas delgadas o piezas chicas no se ven y los
+    // contornos de los 18 departamentos eran cientos de tiras finas que sumaban 400 mil triángulos por cuadro
+    const lisa = Math.min(p.dims[0], p.dims[1], p.dims[2]) <= 0.15 || Math.max(p.dims[0], p.dims[1], p.dims[2]) < 0.7;
+    const b = lisa ? null : art.boxGeometry?.(p.dims[0], p.dims[1], p.dims[2]);
     g = b ? b.clone() : new THREE.BoxGeometry(p.dims[0], p.dims[1], p.dims[2]);
   } else if (p.g === 'cyl') g = new THREE.CylinderGeometry(p.dims[2], p.dims[0], p.dims[1], p.dims[3]);
   else g = new THREE.SphereGeometry(p.dims[0], 16, 10);
