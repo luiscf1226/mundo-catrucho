@@ -147,8 +147,8 @@ export function PlayerController() {
         }
         player.camDist = Math.max(3.5, Math.min(MAX_DIST, want));
         // acercar del todo (un paso más en el tope) entra a los ojos
-        s.fpIn = !fpScene || input.zoom > 0 || !enTope ? 0 : s.fpIn - input.zoom;
-        if (s.fpIn >= 0.9 && !player.vehicle) {
+        s.fpIn = !fpScene || input.zoom > 0 || !enTope || player.vehicle ? 0 : s.fpIn - input.zoom;
+        if (s.fpIn >= 0.9) {
           s.fpIn = 0;
           cambiarCamara('primera');
         }
