@@ -475,7 +475,8 @@ export function Hud() {
               onClick={() => player.setOverview(!player.overview)}
             />
           )}
-          {caminable && !mg && !overview && (
+          {/* celular acostado: no cabe; ahí la cámara se cambia pellizcando o en Ajustes */}
+          {caminable && !mg && !overview && !acostado && (
             <IBtn
               id="hud-btn-camara"
               icon={primera ? 'tercera' : 'visor'}
