@@ -1527,41 +1527,44 @@ export function template(k: FloraKind, seed: number, lejos = false): Template {
   let t = templates.get(key);
   if (t) return t;
   armandoLejos = lejos;
-  t =
-    k === 'tree'
-      ? broadleaf(v)
-      : k === 'pine'
-        ? pine(v)
-        : k === 'palm'
-          ? palm(v)
-          : k === 'oilpalm'
-            ? palm(3)
-            : k === 'bush'
-              ? bush(v, v === 2 ? CELL.small : CELL.broad)
-              : k === 'jungle'
-                ? rainforest(v, false)
-                : k === 'giant'
-                  ? rainforest(v, true)
-                  : k === 'dry'
-                    ? dry(v)
-                    : k === 'banana' || k === 'bananera'
-                      ? banana(v, k === 'bananera')
-                      : k === 'izote'
-                        ? izote(v)
-                        : k === 'veranera'
-                          ? veranera(v)
-                          : k === 'seto'
-                            ? seto(v)
-                            : k === 'tulipan'
-                              ? tulipan(v)
-                              : k === 'cafe'
-                                ? cafe(v)
-                                : k === 'fern'
-                                  ? fern(v)
-                                  : k === 'reed'
-                                    ? tuft(v, v ? CELL.dry : CELL.grass, 1.7, 1.2, 4)
-                                    : tuft(v, CELL.flowers, 0.55, 0.75, 3);
-  armandoLejos = false;
+  try {
+    t =
+      k === 'tree'
+        ? broadleaf(v)
+        : k === 'pine'
+          ? pine(v)
+          : k === 'palm'
+            ? palm(v)
+            : k === 'oilpalm'
+              ? palm(3)
+              : k === 'bush'
+                ? bush(v, v === 2 ? CELL.small : CELL.broad)
+                : k === 'jungle'
+                  ? rainforest(v, false)
+                  : k === 'giant'
+                    ? rainforest(v, true)
+                    : k === 'dry'
+                      ? dry(v)
+                      : k === 'banana' || k === 'bananera'
+                        ? banana(v, k === 'bananera')
+                        : k === 'izote'
+                          ? izote(v)
+                          : k === 'veranera'
+                            ? veranera(v)
+                            : k === 'seto'
+                              ? seto(v)
+                              : k === 'tulipan'
+                                ? tulipan(v)
+                                : k === 'cafe'
+                                  ? cafe(v)
+                                  : k === 'fern'
+                                    ? fern(v)
+                                    : k === 'reed'
+                                      ? tuft(v, v ? CELL.dry : CELL.grass, 1.7, 1.2, 4)
+                                      : tuft(v, CELL.flowers, 0.55, 0.75, 3);
+  } finally {
+    armandoLejos = false;
+  }
   templates.set(key, t);
   return t;
 }

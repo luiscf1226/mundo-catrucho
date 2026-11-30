@@ -76,7 +76,13 @@ const ok = await run('primera', file, { hash: '#go', width: 1280, height: 720 },
   await t.sleep(1500);
   await t.shot(`${out}/03-olancho.png`);
 
-  // un minijuego usa su propia cámara
+  // un minijuego con cámara fija, entrando desde los ojos: su cámara y el muñeco propio visible otra vez
+  await t.ev(`${S}.startMinigame('atrapa')`);
+  await t.waitFor(`${S}.scene.kind === 'minigame' && !!document.querySelector('[data-testid=mg-intro]')`, 60000);
+  await t.waitFor(`!!${P}.fixedCam && ${capas} === '1'`, 10000, 'con cámara fija el muñeco vuelve a la capa 0');
+  await t.ev(`${S}.exitMinigame()`);
+  await t.waitFor(`${S}.scene.kind === 'dept' && ${P}.primera`, 60000, 'de vuelta en los ojos al salir');
+  // un minijuego sin cámara fija usa la de atrás
   await t.ev(`${S}.startMinigame('futbol')`);
   await t.waitFor(`${S}.scene.kind === 'minigame' && !!document.querySelector('[data-testid=mg-intro]')`, 60000);
   await t.waitFor(`!${P}.primera`, 10000, 'el minijuego sale de primera persona');

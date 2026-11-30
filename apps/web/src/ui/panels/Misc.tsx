@@ -5,6 +5,7 @@ import { audio } from '../../core/audio';
 import { ACHIEVEMENTS, catDe, DEPARTMENTS, juegoById, MINIGAMES, MISSIONS, minigameById, SHOP } from '../../core/data';
 import { leaderboard, scoreLabel } from '../../core/leaderboard';
 import { net, nombreDeSala, type RoomInfo, useSala } from '../../core/net';
+import { player } from '../../core/player';
 import { type Clasificacion, type FilaClasificacion, SERVIDOR, servidor } from '../../core/servidor';
 import { useGame } from '../../core/store';
 import type { MinigameId } from '../../core/types';
@@ -738,7 +739,9 @@ export function SettingsPanel() {
             checked={s.camara !== 'tercera'}
             onChange={(e) => {
               audio.sfx('click');
+              // como V: al salir de los ojos la cámara queda a distancia (un paso de rueda no vuelve a entrar)
               set({ camara: e.target.checked ? 'primera' : 'tercera' });
+              if (!e.target.checked) player.camDist = Math.max(player.camDist, 5);
             }}
           />
         </label>

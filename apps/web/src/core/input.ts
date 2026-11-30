@@ -72,6 +72,9 @@ const typing = (e: Event) => {
 /** Alterna primera y tercera persona (tecla V, botón del HUD, rueda del mouse). */
 export function cambiarCamara(camara?: 'primera' | 'tercera') {
   const g = useGame.getState();
+  // solo donde se camina libre (mapa y departamentos); en minijuegos V no cambia nada guardado. En un vehículo cambia
+  // la preferencia y se aplica al bajarse.
+  if ((g.scene.kind !== 'lobby' && g.scene.kind !== 'dept') || g.mg || player.fixedCam) return;
   g.setSettings({ camara: camara ?? (g.profile.settings.camara === 'tercera' ? 'primera' : 'tercera') });
   if (useGame.getState().profile.settings.camara === 'tercera') player.camDist = Math.max(player.camDist, 5);
 }

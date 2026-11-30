@@ -382,6 +382,8 @@ export function SkyRig({
         shadow-camera-bottom={-shadowRadius}
         shadow-camera-near={1}
         shadow-camera-far={170}
+        // capa 0 y capa 1: el muñeco propio en primera persona (PlayerController) solo proyecta sombra
+        shadow-camera-layers-mask={3}
         shadow-bias={-0.0004}
         shadow-normalBias={0.035}
       />

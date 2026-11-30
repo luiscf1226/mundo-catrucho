@@ -289,6 +289,8 @@ export function PlayerController() {
     // --- cámara
     const fc = player.fixedCam;
     if (fc) {
+      // la cámara fija salta de una: sin mezcla con los ojos (y el muñeco vuelve a verse)
+      s.fpT = 0;
       tmp.set(fc.pos[0], fc.pos[1], fc.pos[2]);
       s.camPos.lerp(tmp, Math.min(1, dt * 5));
       camera.position.copy(s.camPos);
@@ -368,7 +370,7 @@ export function PlayerController() {
       }
     }
     // el muñeco propio no se ve desde los ojos, pero su sombra sí (la luz del sol también dibuja la capa 1)
-    const capa = s.fpT > 0.6 ? CAPA_SOLO_SOMBRA : 0;
+    const capa = fp && s.fpT > 0.6 ? CAPA_SOLO_SOMBRA : 0;
     if (g && (capa !== s.capa || (capa && ++s.capaN % 30 === 0))) {
       s.capa = capa;
       capaDe(g, capa);

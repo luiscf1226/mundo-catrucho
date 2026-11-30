@@ -443,7 +443,8 @@ export function Hud() {
     lobby = useGame((s) => s.scene.kind === 'lobby'),
     viaje = useGame((s) => s.scene.kind === 'viaje'),
     caminable = useGame((s) => s.scene.kind === 'lobby' || s.scene.kind === 'dept'),
-    primera = usePrimera(),
+    miraActiva = usePrimera(),
+    primera = useGame((s) => s.profile.settings.camara !== 'tercera'),
     overview = useOverview(),
     baja = useBaja(),
     touch = useTouch();
@@ -493,7 +494,7 @@ export function Hud() {
         {playing && <MgHud />}
         {!panel && (!mg || mg.phase === 'intro') && <LocationBanner />}
       </div>
-      {!panel && primera && <Mira />}
+      {!panel && miraActiva && <Mira />}
       {!panel && (!mg || playing) && !overview && <Prompt />}
       {!panel && lobby && !mg && overview && <OverviewBar />}
       {!overview && <ChatSala />}
