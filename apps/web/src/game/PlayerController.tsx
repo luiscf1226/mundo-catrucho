@@ -83,7 +83,6 @@ export function PlayerController() {
     dip: 0,
     roll: 0,
     capa: 0,
-    capaN: 0,
   });
   useReacciones();
   const [vehicleKind, setVehicleKind] = useState('');
@@ -116,7 +115,8 @@ export function PlayerController() {
       input.lookX = input.lookY = 0;
       // alejar con la rueda (un paso) sale de los ojos y queda detrás del muñeco, a la distancia de antes; lo que
       // sobra del giro de rueda (o del pellizco) sigue alejando en el mismo cuadro, hasta la vista desde arriba
-      s.fpOut = input.zoom > 0 ? s.fpOut + input.zoom : 0;
+      // se acumula entre cuadros (un pellizco lento no manda zoom en todos) y se borra al cambiar de sentido
+      s.fpOut = input.zoom < 0 ? 0 : s.fpOut + input.zoom;
       if (s.fpOut >= 0.9) {
         input.zoom = Math.max(0, s.fpOut - 1);
         s.fpOut = 0;
@@ -147,7 +147,7 @@ export function PlayerController() {
         }
         player.camDist = Math.max(3.5, Math.min(MAX_DIST, want));
         // acercar del todo (un paso más en el tope) entra a los ojos
-        s.fpIn = fpScene && input.zoom < 0 && enTope ? s.fpIn - input.zoom : 0;
+        s.fpIn = !fpScene || input.zoom > 0 || !enTope ? 0 : s.fpIn - input.zoom;
         if (s.fpIn >= 0.9 && !player.vehicle) {
           s.fpIn = 0;
           cambiarCamara('primera');
@@ -369,9 +369,11 @@ export function PlayerController() {
         camera.updateProjectionMatrix();
       }
     }
-    // el muñeco propio no se ve desde los ojos, pero su sombra sí (la luz del sol también dibuja la capa 1)
-    const capa = fp && s.fpT > 0.6 ? CAPA_SOLO_SOMBRA : 0;
-    if (g && (capa !== s.capa || (capa && ++s.capaN % 30 === 0))) {
+    // el muñeco propio no se ve desde los ojos, pero su sombra sí (la luz del sol también dibuja la capa 1). Sigue
+    // oculto mientras la cámara sale de la cabeza; la cámara fija pone fpT en 0. En primera persona se aplica cada
+    // cuadro: cambiar de ropa rearma las mallas del muñeco en la capa 0.
+    const capa = s.fpT > 0.6 ? CAPA_SOLO_SOMBRA : 0;
+    if (g && (capa !== s.capa || capa)) {
       s.capa = capa;
       capaDe(g, capa);
     }

@@ -222,7 +222,7 @@ function geoOf(q: Pc, bajo = false): THREE.BufferGeometry {
     }
   } else if (q.g === 'cyl') {
     const rt = q.rt ?? 1,
-      n = bajo ? Math.max(5, Math.ceil((q.n ?? 10) / 2)) : (q.n ?? 10);
+      n = bajo ? Math.min(q.n ?? 10, Math.max(5, Math.ceil((q.n ?? 10) / 2))) : (q.n ?? 10);
     if (!q.s[0] || !q.s[1]) g = new THREE.CylinderGeometry(q.s[0] * rt, q.s[0], q.s[1], n);
     else {
       S.set(q.s[0], q.s[1], q.s[0]);
@@ -234,7 +234,7 @@ function geoOf(q: Pc, bajo = false): THREE.BufferGeometry {
     S.set(q.s[0], q.s[1], q.s[2]);
     g = rg ? rg.clone() : plantilla('ico', () => new THREE.IcosahedronGeometry(1, 1));
   } else if (q.g === 'ball') {
-    const n = bajo ? Math.max(6, Math.ceil((q.n ?? 10) / 2)) : (q.n ?? 10);
+    const n = bajo ? Math.min(q.n ?? 10, Math.max(6, Math.ceil((q.n ?? 10) / 2))) : (q.n ?? 10);
     S.set(q.s[0], q.s[1], q.s[2]);
     g = plantilla(`ball|${n}`, () => new THREE.SphereGeometry(1, n, Math.max(5, Math.round(n * 0.7))));
   } else {
