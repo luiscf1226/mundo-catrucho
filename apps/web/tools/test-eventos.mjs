@@ -82,7 +82,9 @@ const ok = await run('eventos por fecha', file, { hash: '#test,go,fecha=2026-02-
   await t.ev('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))');
   assert.ok((await t.calls()).calls < 350, 'lobby con dos fiestas bajo 350 llamadas');
   console.log('PASA cambio de fecha en vivo sin premios; lobby con dos fiestas');
-  await fecha('2026-02-30');
+  // fecha inválida: el juego la ignora y usa la de hoy (que puede tener su fiesta, como Navidad desde el 1 de
+  // diciembre); por eso no se espera con fecha(), que pide ver esa fecha o ninguna fiesta
+  await t.ev(`location.hash = 'test,go,fecha=2026-02-30'`);
   await t.waitFor(
     `!document.querySelector('[data-testid=eventos]') || document.querySelector('[data-testid=eventos]').dataset.fecha !== '2026-02-30'`,
   );
