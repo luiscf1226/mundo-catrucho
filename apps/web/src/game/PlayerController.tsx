@@ -103,7 +103,9 @@ export function PlayerController() {
     const fpScene = (gs.scene.kind === 'lobby' || gs.scene.kind === 'dept') && !gs.mg;
     let fp =
       fpScene && sens.camara !== 'tercera' && !player.fixedCam && !player.overview && !player.vehicle && player.visible;
-    if (fp && !player.primera) player.lookPitch = Math.max(-0.4, Math.min(0.4, player.camPitch - 0.3));
+    // al entrar a los ojos se mira hacia donde apuntaba la cámara de atrás, unos grados más arriba (en el mapa, 0.26 →
+    // −0.1: los rótulos de la terminal quedan debajo de los botones de arriba)
+    if (fp && !player.primera) player.lookPitch = Math.max(-0.4, Math.min(0.4, player.camPitch - 0.36));
     if (fp) {
       // con el mouse capturado llegan píxeles crudos: más fino que el arrastre
       const k = (document.pointerLockElement ? 0.0026 : 0.005) * sens.sens;

@@ -50,7 +50,9 @@ function Llegada() {
       l = s.tomarLlegada();
     if (l) player.teleport(l.pos[0], l.pos[1], l.pos[2], l.yaw);
     if (s.scene.kind === 'lobby') {
+      // desde los ojos se mira un poco hacia arriba: el rótulo de MUNDO CATRUCHO queda debajo de los botones de arriba
       player.camPitch = 0.26;
+      player.lookPitch = -0.1;
       player.camDist = 11;
     }
   }, []);
