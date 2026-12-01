@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { audio } from '../../core/audio';
 import { ACHIEVEMENTS, deptById, MISSIONS, minigameById, xpForLevel } from '../../core/data';
-import { input } from '../../core/input';
+import { cambiarCamara, input } from '../../core/input';
 import { player } from '../../core/player';
 import { mgTitulo, useGame } from '../../core/store';
 import type { PanelId } from '../../core/types';
@@ -12,7 +12,7 @@ import { ChatSala } from '../chat/ChatSala';
 import { Coin, Icon, type IconName, Star } from '../components/Icon';
 import { Bar, Confetti, IBtn } from '../components/kit';
 import { paraDedos } from '../dedos';
-import { act, cx, fmt, fmtTime, g, roomLabel, useCountUp, useOverview, usePad, useTouch } from '../lib';
+import { act, cx, fmt, fmtTime, g, roomLabel, useCountUp, useOverview, usePad, usePrimera, useTouch } from '../lib';
 import { Guia, useBaja, useGuia } from './Guia';
 
 const SIDE: [PanelId, IconName, string][] = [
@@ -307,6 +307,16 @@ function OverviewBar() {
   );
 }
 
+/** Mira en el centro de la pantalla en primera persona: se abre al correr y se enciende cuando hay algo que usar. */
+function Mira() {
+  const hay = useGame((s) => !!s.prompt);
+  return (
+    <div data-testid="mira" data-activa={hay || undefined} className="mc-mira pointer-events-none" aria-hidden>
+      <i />
+    </div>
+  );
+}
+
 function Prompt() {
   const prompt = useGame((s) => s.prompt),
     touch = useTouch(),
@@ -432,6 +442,9 @@ export function Hud() {
     playing = mg?.phase === 'playing',
     lobby = useGame((s) => s.scene.kind === 'lobby'),
     viaje = useGame((s) => s.scene.kind === 'viaje'),
+    caminable = useGame((s) => s.scene.kind === 'lobby' || s.scene.kind === 'dept'),
+    miraActiva = usePrimera(),
+    primera = useGame((s) => s.profile.settings.camara !== 'tercera'),
     overview = useOverview(),
     baja = useBaja(),
     touch = useTouch();
@@ -463,6 +476,15 @@ export function Hud() {
               onClick={() => player.setOverview(!player.overview)}
             />
           )}
+          {/* celular acostado: no cabe; ahí la cámara se cambia pellizcando o en Ajustes */}
+          {caminable && !mg && !overview && !acostado && (
+            <IBtn
+              id="hud-btn-camara"
+              icon={primera ? 'tercera' : 'visor'}
+              label={primera ? 'Ver al muñeco (V)' : 'Ver con sus ojos (V)'}
+              onClick={() => cambiarCamara()}
+            />
+          )}
           {side.map(([id, icon, label]) => (
             <IBtn key={id} id={`hud-btn-${id}`} icon={icon} label={label} onClick={() => g().openPanel(id)} />
           ))}
@@ -472,6 +494,7 @@ export function Hud() {
         {playing && <MgHud />}
         {!panel && (!mg || mg.phase === 'intro') && <LocationBanner />}
       </div>
+      {!panel && miraActiva && <Mira />}
       {!panel && (!mg || playing) && !overview && <Prompt />}
       {!panel && lobby && !mg && overview && <OverviewBar />}
       {!overview && <ChatSala />}

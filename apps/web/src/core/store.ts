@@ -61,6 +61,8 @@ export interface Settings {
   invertY: boolean;
   /** MC-22: chat de sala y directos; apagado no se muestra ni se manda nada */
   chat: boolean;
+  /** cámara al caminar por el mapa y los departamentos: desde los ojos (primera) o detrás del muñeco (tercera) */
+  camara: 'primera' | 'tercera';
 }
 export interface DailyMission {
   id: string;
@@ -191,7 +193,7 @@ const freshProfile = (): Profile => ({
   modo: 'solo',
   daily: { date: today(), missions: pickDaily(today()) },
   guia: 0,
-  settings: { music: 0.6, sfx: 0.8, quality: 'alta', sens: 1, invertY: false, chat: true },
+  settings: { music: 0.6, sfx: 0.8, quality: 'alta', sens: 1, invertY: false, chat: true, camara: 'primera' },
   room: { mode: 'publica', code: '' },
 });
 function load(): Profile {

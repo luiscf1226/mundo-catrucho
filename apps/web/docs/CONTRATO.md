@@ -56,7 +56,14 @@ tools/build.mjs harness.mjs smoke.mjs gallery.mjs
 
 - Unidades en metros. **Y hacia arriba.** El jugador mide 1.75 m, radio 0.42. Camina a 5.2 m/s, corre a 8.2 m/s
   (Shift o palanca a fondo), salta ~1.7 m de alto y ~5 m de largo corriendo.
-- `yaw = 0` mira hacia **−Z**. La cámara por defecto queda detrás, en +Z.
+- `yaw = 0` mira hacia **−Z**. En el mapa gigante y los departamentos la cámara va **en los ojos** (primera persona,
+  `profile.settings.camara`, 1,62 m sobre los pies); V, la rueda o `hud-btn-camara` la pasan detrás del muñeco, en +Z.
+  Los minijuegos usan siempre la de atrás o su `fixedCam`. `player.primera` dice cuál se usa en este cuadro y
+  `player.lookPitch` es la inclinación de la mirada. El muñeco propio en primera persona va en la capa 1 de three.js:
+  no lo dibuja la cámara pero sí la sombra del sol (`SkyRig` dibuja las capas 0 y 1); no uses la capa 1 para otra cosa.
+- `<Build>` parte lo fusionado en cuadros de 36 m (LOD: de lejos y en la sombra, cajas lisas). `art.Flora` igual en
+  cuadros de 40 m con plantas más simples de lejos y en la sombra. Medí con `node tools/medir-vista.mjs <html> <carpeta>
+  [primera|tercera]` (triángulos y llamadas por cuadro en el mapa, Tegucigalpa y Olancho).
 - El suelo es `y = 0` salvo que la escena ponga `phys.ground = (x, z) => altura`.
 - `pos` de `Block`/`Cyl`/`Ball` es el **centro**. `pos` de la utilería `P.*` es el **punto de apoyo en el suelo**.
 - La física no tiene rampas: usa escalones de hasta 0.35 m (se suben solos), plataformas y `phys.ground`.
@@ -142,7 +149,8 @@ Los `data-testid` de `src/ui/UIRoot.tsx` son contrato: `menu`, `btn-jugar|explor
 `map-lobby`, `mg-card-<id>`, `mg-intro`, `mg-start`, `mg-back`, `mg-hud`, `mg-timer`, `mg-score`, `mg-result`
 (con `data-won`), `mg-result-label`, `mg-result-pago` (con `data-pago`, solo con Convex), `mg-replay`, `mg-exit`, `shop-tab-<cat>`, `shop-item-<id>`, `ed-name`,
 `ed-skin-<i>`, `ed-done`, `prompt`, `dialog`, `dialog-close`, `toast`, `pause-*`, `set-*`, `mission-*`, `room-*`,
-`emote-<id>`, `touch-joy|jump|use|fire`.
+`emote-<id>`, `touch-joy|jump|use|fire`, `hud-btn-camara` (primera o tercera persona), `mira` (con `data-activa` si
+hay algo para usar), `set-primera`. Prueba: `node tools/test-primera.mjs <html>`.
 
 ```bash
 cd apps/web

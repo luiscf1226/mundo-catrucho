@@ -741,7 +741,7 @@ class FB {
   }
   /** rama o tronco por una curva, con corteza */
   limb(pts: V3[], radii: number[], c: THREE.Color, seg = 7, sway = 0, cell: number = CELL.bark) {
-    const g = gTube(pts, radii, seg),
+    const g = gTube(pts, radii, armandoLejos ? Math.max(4, Math.round(seg / 2)) : seg),
       circ = 2 * Math.PI * radii[0];
     this.geo(g, new THREE.Matrix4(), cellRect(cell, true), c, [Math.max(1, Math.round(circ / 0.45)), 1 / 0.9], (p) =>
       sway ? sway * Math.min(1, Math.max(0, p.y - pts[0][1]) / 3) : 0,
@@ -806,7 +806,8 @@ class FB {
   }
   /** relleno opaco de copa (para que de lejos no se vea a través) */
   blob(p: Vec, r: V3, seed: number, c: THREE.Color, sway: number, cell: number = CELL.broad, leaf = 1) {
-    const g = gBlob(1, seed, 0.3, 1),
+    // de lejos el relleno va con 20 triángulos en vez de 80: era lo que más pesaba de cada árbol
+    const g = gBlob(1, seed, 0.3, armandoLejos ? 0 : 1),
       m = new THREE.Matrix4().compose(p, new THREE.Quaternion(), vec(r[0], r[1], r[2]));
     this.geo(g, m, cellRect(cell, true), c, [1.5, 1.5], () => sway, leaf);
   }
@@ -824,7 +825,12 @@ class FB {
   }
 }
 
-const cardK = () => (texCalidad() === 'baja' ? 0.5 : texCalidad() === 'media' ? 0.8 : 1);
+/** true mientras se arma la versión de lejos de una planta (menos tarjetas por copa) */
+let armandoLejos = false;
+const cardK = () => (texCalidad() === 'baja' ? 0.5 : texCalidad() === 'media' ? 0.8 : 1) * (armandoLejos ? LEJOS_K : 1);
+/** cuántas tarjetas de hojas lleva la versión de lejos (y la de la sombra del sol) respecto de la de cerca; además va
+ *  con relleno de copa más simple y ramas de menos lados (ver blob y limb) */
+const LEJOS_K = 0.5;
 const col = (h: string, k = 1) => new THREE.Color(h).multiplyScalar(k);
 /** tono de cada tarjeta: un poco más claro arriba y afuera, más oscuro adentro */
 const leafTone = (r: () => number, y01: number) => {
@@ -1514,45 +1520,51 @@ const VARIANTS: Record<FloraKind, number> = {
   tulipan: 2,
 };
 const templates = new Map<string, Template>();
-export function template(k: FloraKind, seed: number): Template {
+/** Plantilla de una especie y variante. `lejos`: con menos tarjetas por copa (para la distancia y la sombra). */
+export function template(k: FloraKind, seed: number, lejos = false): Template {
   const v = ((Math.round(seed) % VARIANTS[k]) + VARIANTS[k]) % VARIANTS[k],
-    key = `${k}|${v}`;
+    key = `${k}|${v}${lejos ? '|lejos' : ''}`;
   let t = templates.get(key);
   if (t) return t;
-  t =
-    k === 'tree'
-      ? broadleaf(v)
-      : k === 'pine'
-        ? pine(v)
-        : k === 'palm'
-          ? palm(v)
-          : k === 'oilpalm'
-            ? palm(3)
-            : k === 'bush'
-              ? bush(v, v === 2 ? CELL.small : CELL.broad)
-              : k === 'jungle'
-                ? rainforest(v, false)
-                : k === 'giant'
-                  ? rainforest(v, true)
-                  : k === 'dry'
-                    ? dry(v)
-                    : k === 'banana' || k === 'bananera'
-                      ? banana(v, k === 'bananera')
-                      : k === 'izote'
-                        ? izote(v)
-                        : k === 'veranera'
-                          ? veranera(v)
-                          : k === 'seto'
-                            ? seto(v)
-                            : k === 'tulipan'
-                              ? tulipan(v)
-                              : k === 'cafe'
-                                ? cafe(v)
-                                : k === 'fern'
-                                  ? fern(v)
-                                  : k === 'reed'
-                                    ? tuft(v, v ? CELL.dry : CELL.grass, 1.7, 1.2, 4)
-                                    : tuft(v, CELL.flowers, 0.55, 0.75, 3);
+  armandoLejos = lejos;
+  try {
+    t =
+      k === 'tree'
+        ? broadleaf(v)
+        : k === 'pine'
+          ? pine(v)
+          : k === 'palm'
+            ? palm(v)
+            : k === 'oilpalm'
+              ? palm(3)
+              : k === 'bush'
+                ? bush(v, v === 2 ? CELL.small : CELL.broad)
+                : k === 'jungle'
+                  ? rainforest(v, false)
+                  : k === 'giant'
+                    ? rainforest(v, true)
+                    : k === 'dry'
+                      ? dry(v)
+                      : k === 'banana' || k === 'bananera'
+                        ? banana(v, k === 'bananera')
+                        : k === 'izote'
+                          ? izote(v)
+                          : k === 'veranera'
+                            ? veranera(v)
+                            : k === 'seto'
+                              ? seto(v)
+                              : k === 'tulipan'
+                                ? tulipan(v)
+                                : k === 'cafe'
+                                  ? cafe(v)
+                                  : k === 'fern'
+                                    ? fern(v)
+                                    : k === 'reed'
+                                      ? tuft(v, v ? CELL.dry : CELL.grass, 1.7, 1.2, 4)
+                                      : tuft(v, CELL.flowers, 0.55, 0.75, 3);
+  } finally {
+    armandoLejos = false;
+  }
   templates.set(key, t);
   return t;
 }
@@ -1634,25 +1646,68 @@ export function floraMatrix(it: FloraItem) {
   return new THREE.Matrix4().compose(_p, _q, _s);
 }
 
-/** Muchas plantas fusionadas en una malla (una llamada de dibujo). Las coordenadas son del mundo. */
+/** Lado (m) de los cuadros en que se parten las plantas: cada cuadro es una malla con su esfera, así la cámara y la
+ *  sombra del sol se saltan las que no ven (todo el bosque del mapa en una malla se dibujaba entero dos veces). */
+const CELDA_FLORA = 40;
+/** Muchas plantas fusionadas en pocas mallas (una por cuadro del piso). Las coordenadas son del mundo. */
 export function Flora({ items }: { items: FloraItem[] }) {
-  const geo = useMemo(
-    () =>
-      items.length
-        ? mergeFlora(items.map((it) => ({ t: template(it.k, it.seed), m: floraMatrix(it), tint: leafTint(it.c) })))
-        : null,
-    [items],
+  const geos = useMemo(() => {
+    const cuadros = new Map<string, FloraItem[]>();
+    for (const it of items) {
+      const k = `${Math.floor(it.p[0] / CELDA_FLORA)},${Math.floor(it.p[2] / CELDA_FLORA)}`;
+      let l = cuadros.get(k);
+      if (!l) cuadros.set(k, (l = []));
+      l.push(it);
+    }
+    const fundir = (l: FloraItem[], lejos: boolean) =>
+      mergeFlora(l.map((it) => ({ t: template(it.k, it.seed, lejos), m: floraMatrix(it), tint: leafTint(it.c) })));
+    return [...cuadros].map(([k, l]) => ({ k, cerca: fundir(l, false), lejos: fundir(l, true) }));
+  }, [items]);
+  useEffect(
+    () => () => {
+      for (const g of geos) {
+        g.cerca.dispose();
+        g.lejos.dispose();
+      }
+    },
+    [geos],
   );
-  useEffect(() => () => geo?.dispose(), [geo]);
-  if (!geo) return null;
   return (
-    <mesh
-      geometry={geo}
-      material={floraMaterial()}
-      customDepthMaterial={floraDepthMaterial()}
-      castShadow
-      receiveShadow
-    />
+    <>
+      {geos.map((g) => (
+        <CuadroFlora key={g.k} cerca={g.cerca} lejos={g.lejos} />
+      ))}
+    </>
+  );
+}
+/** desde qué distancia (m, al borde del cuadro) se ve la versión de lejos */
+const LEJOS_FLORA = 40;
+/** Un cuadro de plantas: de cerca completo, de lejos con menos hojas; la sombra del sol usa siempre la de lejos
+ *  (capa 1: la dibuja la luz y no la cámara, ver SkyRig). */
+function CuadroFlora({ cerca, lejos }: { cerca: THREE.BufferGeometry; lejos: THREE.BufferGeometry }) {
+  const o = useMemo(() => {
+    const mat = floraMaterial(),
+      c = cerca.boundingSphere?.center ?? new THREE.Vector3(),
+      l = new THREE.LOD(),
+      a = new THREE.Mesh(cerca, mat),
+      b = new THREE.Mesh(lejos, mat),
+      sombra = new THREE.Mesh(lejos, mat);
+    a.receiveShadow = b.receiveShadow = true;
+    l.addLevel(a, 0);
+    l.addLevel(b, LEJOS_FLORA + (cerca.boundingSphere?.radius ?? 0));
+    l.position.copy(c);
+    a.position.copy(c).negate();
+    b.position.copy(c).negate();
+    sombra.castShadow = true;
+    sombra.customDepthMaterial = floraDepthMaterial();
+    sombra.layers.set(1);
+    return { l, sombra };
+  }, [cerca, lejos]);
+  return (
+    <>
+      <primitive object={o.l} />
+      <primitive object={o.sombra} />
+    </>
   );
 }
 

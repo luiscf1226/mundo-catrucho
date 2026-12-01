@@ -5,6 +5,7 @@ import { audio } from '../../core/audio';
 import { ACHIEVEMENTS, catDe, DEPARTMENTS, juegoById, MINIGAMES, MISSIONS, minigameById, SHOP } from '../../core/data';
 import { leaderboard, scoreLabel } from '../../core/leaderboard';
 import { net, nombreDeSala, type RoomInfo, useSala } from '../../core/net';
+import { player } from '../../core/player';
 import { type Clasificacion, type FilaClasificacion, SERVIDOR, servidor } from '../../core/servidor';
 import { useGame } from '../../core/store';
 import type { MinigameId } from '../../core/types';
@@ -725,6 +726,26 @@ export function SettingsPanel() {
           </div>
         </div>
         <label className="mc-card flex cursor-pointer items-center gap-3 px-3 py-1.5">
+          <Icon name="eye" size={22} cls="text-accent" />
+          <span className="flex-1 text-sm font-extrabold leading-tight">
+            Primera persona
+            <span className="block text-xs font-bold text-muted">Caminá viendo con los ojos de tu muñeco.</span>
+          </span>
+          <input
+            data-testid="set-primera"
+            type="checkbox"
+            role="switch"
+            className="mc-toggle"
+            checked={s.camara !== 'tercera'}
+            onChange={(e) => {
+              audio.sfx('click');
+              // como V: al salir de los ojos la cámara queda a distancia (un paso de rueda no vuelve a entrar)
+              set({ camara: e.target.checked ? 'primera' : 'tercera' });
+              if (!e.target.checked) player.camDist = Math.max(player.camDist, 5);
+            }}
+          />
+        </label>
+        <label className="mc-card flex cursor-pointer items-center gap-3 px-3 py-1.5">
           <Icon name="refresh" size={22} cls="text-accent" />
           <span className="flex-1 text-sm font-extrabold">Invertir cámara vertical</span>
           <input
@@ -900,6 +921,8 @@ export function ControlsPanel() {
             </Line>
             <Line keys={<K wide>Shift</K>}>Correr</Line>
             <Line keys={<K wide>Espacio</K>}>Saltar</Line>
+            <Line keys={<K>V</K>}>Ver con sus ojos o ver al muñeco (también la rueda)</Line>
+            <Line keys={<K wide>Esc</K>}>Soltar el mouse (en primera persona el clic lo agarra)</Line>
             <Line keys={<K>E</K>}>Hablar, usar, subirte a un vehículo</Line>
             <Line
               keys={

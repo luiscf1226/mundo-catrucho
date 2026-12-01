@@ -19,6 +19,16 @@ export const player = {
   camYaw: 0,
   camPitch: 0.35,
   camDist: 8,
+  /** primera persona: inclinación de la mirada (positivo = hacia abajo) */
+  lookPitch: 0,
+  /** true mientras la cámara va en los ojos del muñeco (lo decide PlayerController cada cuadro) */
+  primera: false,
+  primeraSubs: new Set<() => void>(),
+  setPrimera(v: boolean) {
+    if (this.primera === v) return;
+    this.primera = v;
+    for (const f of this.primeraSubs) f();
+  },
   /** vista desde arriba del mapa gigante (solo en el lobby). La cambia setOverview; la cámara la suaviza. */
   overview: false,
   /** 0 = siguiendo al muñeco, 1 = vista de arriba completa (lo anima PlayerController) */
@@ -80,6 +90,7 @@ export const player = {
     this.vehicle = null;
     this.camPitch = 0.35;
     this.camDist = 8;
+    this.lookPitch = 0;
     this.setOverview(false);
     this.overviewT = 0;
     this.body.radius = 0.42;
